@@ -1,17 +1,19 @@
 #' Construct Leroux CAR objects from neighbourhood structures
 #'
-#' Construct the objects required by `dcar_leroux()` from different
-#' neighbourhood representations.
+#' Construct the objects required by [dcar_leroux()] and used internally by
+#' [lerouxCAR()] from different neighbourhood representations.
 #'
-#' The function can take a binary adjacency matrix `W`, the usual `WinBUGS`
-#' neighbourhood objects `adj` and `num`, or a graph object.
+#' The function accepts a binary adjacency matrix `W`, the usual `WinBUGS`
+#' neighbourhood objects `adj` and `num`, or a graph representation.
 #'
-#' The argument `W` should be a binary adjacency matrix. It can be created
-#' manually or obtained by converting a neighbourhood object using, for example,
-#' `spdep::nb2mat(Neigh, style = "B", zero.policy = TRUE)`, where `Neigh` is an
-#' object produced by `spdep::poly2nb()`. If the `poly2nb()` neighbourhood
-#' object itself is used directly, it should be passed through the `graph`
-#' argument, not through `W`.
+#' The argument `W` must be a binary adjacency matrix. For example, it can be
+#' obtained from an `spdep` neighbourhood object `Neigh` using
+#' `spdep::nb2mat(Neigh, style = "B", zero.policy = TRUE)`. An `nb` object
+#' produced by `spdep::poly2nb()` can instead be passed directly through
+#' the `graph` argument. The `graph` argument also accepts dense or sparse
+#' adjacency matrices and INLA-like graph objects containing a list of
+#' neighbours in the `nbs` element. When `graph` is a matrix, nonzero entries
+#' are treated as neighbours.
 #'
 #' The function returns the matrix of distinct neighbouring pairs `from.to`,
 #' the number of distinct neighbouring pairs `NDist`, and the eigenvalues
@@ -19,45 +21,54 @@
 #' \eqn{\boldsymbol{D}} is the diagonal matrix of row sums of `W`.
 #'
 #' Exactly one neighbourhood representation must be provided: either `W`,
-#' both `adj` and `num`, or `graph`.
+#' both `adj` and `num`, or `graph`. [lerouxCAR()] uses this function in its
+#' `setup` code to compute the neighbourhood quantities once when the
+#' distribution object is created.
 #'
 #' @param W Optional binary neighbourhood matrix. Rows and columns must
 #'   correspond to the same spatial units. The matrix must be square,
 #'   symmetric, contain only `0` and `1` values, and have a zero diagonal.
-#' @param adj Optional vector containing the ID numbers of the adjacent areas
-#'   for each area, using the usual `WinBUGS` neighbourhood representation.
-#'   This argument must be provided together with `num`.
+#' @param adj Optional vector containing the indices of adjacent areas for each
+#'   area, using the usual `WinBUGS` neighbourhood representation. Must be
+#'   provided together with `num`.
 #' @param num Optional vector giving the number of neighbours of each area,
-#'   using the usual `WinBUGS` neighbourhood representation. Its length must be
-#'   equal to the total number of areas. This argument must be provided together
-#'   with `adj`.
-#' @param graph Optional graph representation. This can be an object of class
-#'   `nb`, such as those produced by `spdep::poly2nb()`, a dense or sparse
-#'   adjacency matrix used in INLA models, or an INLA-like graph object with a
-#'   list of neighbours.
+#'   using the usual `WinBUGS` neighbourhood representation. Its length must
+#'   equal the total number of areas. Must be provided together with `adj`.
+#' @param graph Optional graph representation. This can be an `spdep` `nb`
+#'   object (such as one produced by `spdep::poly2nb()`), a dense or sparse
+#'   adjacency matrix (including those used in INLA), or an INLA-like graph
+#'   object containing a list of neighbours in its `nbs` element (such as one
+#'   returned by `INLA::inla.read.graph()`). For matrices supplied as `graph`,
+#'   nonzero entries are treated as neighbours.
 #'
 #' @returns A list with the following elements:
 #' \describe{
 #'   \item{from.to}{Matrix with two columns defining the distinct neighbouring
-#'   pairs. Each row contains the indices of two neighbouring spatial units.}
+#'     pairs. Each row contains the indices of two neighbouring spatial units.
+#'     Each neighbouring pair is included once, with the first index smaller
+#'     than the second.}
 #'   \item{Lambda}{Numeric vector containing the eigenvalues of
-#'   \eqn{\boldsymbol{D} - \boldsymbol{W}}.}
+#'     \eqn{\boldsymbol{D} - \boldsymbol{W}}, with one eigenvalue per spatial
+#'     unit.}
 #'   \item{NDist}{Number of distinct neighbouring pairs.}
 #' }
 #'
-#' @seealso [dcar_leroux()]
+#' @seealso [dcar_leroux()], [rcar_leroux()], [lerouxCAR()]
 #'
 #' @examples
+#' # Binary neighbourhood matrix for three spatial units
 #' W <- matrix(c(0, 1, 0,
 #'               1, 0, 1,
 #'               0, 1, 0),
 #'             nrow = 3, byrow = TRUE)
 #'
+#' # Construct the neighbourhood objects from W
 #' leroux.obj <- lerouxObjects(W = W)
 #' leroux.obj$from.to
 #' leroux.obj$Lambda
 #' leroux.obj$NDist
 #'
+#' # Construct the neighbourhood objects from adj and num
 #' adj <- c(2, 1, 3, 2)
 #' num <- c(1, 2, 1)
 #'
@@ -66,6 +77,7 @@
 #' leroux.obj$Lambda
 #' leroux.obj$NDist
 #'
+#' # Construct the neighbourhood objects from a graph
 #' graph <- list(nbs = list(2, c(1, 3), 2))
 #' class(graph) <- "inla.graph"
 #'
@@ -75,6 +87,7 @@
 #' leroux.obj$NDist
 #'
 #' \dontrun{
+#' # Construct the neighbourhood objects from spatial polygons
 #' Neigh <- spdep::poly2nb(cartography)
 #'
 #' W <- spdep::nb2mat(Neigh, style = "B", zero.policy = TRUE)
@@ -83,11 +96,13 @@
 #' leroux.obj$Lambda
 #' leroux.obj$NDist
 #'
+#' # Use an spdep nb object directly
 #' leroux.obj <- lerouxObjects(graph = Neigh)
 #' leroux.obj$from.to
 #' leroux.obj$Lambda
 #' leroux.obj$NDist
 #'
+#' # Use an INLA graph object
 #' graph <- INLA::inla.read.graph("graph.file")
 #' leroux.obj <- lerouxObjects(graph = graph)
 #' leroux.obj$from.to
@@ -135,8 +150,12 @@ lerouxObjects <- function(W = NULL, adj = NULL, num = NULL, graph = NULL) {
       stop("W must have a zero diagonal.")
     }
 
-    if (!isTRUE(all.equal(W, t(W)))) {
+    if (!all(W == t(W))) {
       stop("W must be symmetric.")
+    }
+
+    if (!any(W != 0)) {
+      stop("W must contain at least one neighbouring pair.")
     }
 
     return(W)
@@ -145,12 +164,12 @@ lerouxObjects <- function(W = NULL, adj = NULL, num = NULL, graph = NULL) {
   # Internal function to construct W from adj and num
   adjNumToW <- function(adj, num) {
 
-    if (!is.numeric(num) || anyNA(num)) {
-      stop("num must be a numeric vector without missing values.")
+    if (!is.numeric(num) || any(!is.finite(num))) {
+      stop("num must be a numeric vector with finite values.")
     }
 
-    if (!is.numeric(adj) || anyNA(adj)) {
-      stop("adj must be a numeric vector without missing values.")
+    if (!is.numeric(adj) || any(!is.finite(adj))) {
+      stop("adj must be a numeric vector with finite values.")
     }
 
     if (any(num < 0) || any(num %% 1 != 0)) {
@@ -272,7 +291,5 @@ lerouxObjects <- function(W = NULL, adj = NULL, num = NULL, graph = NULL) {
   # Eigenvalues of D - W
   Lambda <- eigen(Q)$values
 
-  return(list(from.to = from.to,
-              Lambda = Lambda,
-              NDist = NDist))
+  return(list(from.to = from.to, Lambda = Lambda, NDist = NDist))
 }

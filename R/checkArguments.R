@@ -3,13 +3,13 @@
 #' Check that the main arguments passed to `pNimble()` have the expected type,
 #' length and basic structure.
 #'
-#' @param inits Initial values for the MCMC chains.
-#' @param nchains Number of MCMC chains to run.
+#' @param inits Optional function returning initial values for each MCMC chain.
+#' @param nchains Positive integer specifying the number of MCMC chains to run.
 #' @param seeds Numeric or integer vector with one seed per chain.
 #' @param summary Logical value indicating whether posterior summaries should be
 #'   calculated.
-#' @param monitors Character vector with the names of the model variables to
-#'   monitor.
+#' @param monitors Optional character vector with the names of the model
+#'   variables to monitor.
 #' @param ntfyAccount Optional account or topic used by `notify()` to send a
 #'   notification when the model run finishes.
 #' @param email Logical value indicating whether an email notification should be
@@ -40,13 +40,13 @@ checkArguments <- function(inits, nchains, seeds, summary, monitors,
     stop("inits argument should be a function.")
   }
 
-  if (!is.numeric(nchains) || length(nchains) != 1 || is.na(nchains) ||
+  if (!is.numeric(nchains) || length(nchains) != 1 || !is.finite(nchains) ||
       nchains < 1 || nchains %% 1 != 0) {
     stop("nchains argument should be a positive integer.")
   }
 
-  if (!is.numeric(seeds) || anyNA(seeds)) {
-    stop("seeds argument should be a numeric vector without missing values.")
+  if (!is.numeric(seeds) || any(!is.finite(seeds))) {
+    stop("seeds argument should be a numeric vector with finite values.")
   }
 
   if (length(seeds) != nchains) {

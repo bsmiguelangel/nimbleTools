@@ -1,30 +1,33 @@
-#' Run NIMBLE models in parallel
+#' Run NIMBLE MCMC chains
 #'
-#' Run NIMBLE MCMC chains in parallel and return posterior samples, with
-#' summaries and WAIC when requested.
+#' Run NIMBLE MCMC chains sequentially or in parallel and return posterior
+#' samples and sampler computation times, with summaries and WAIC when requested.
 #'
 #' @param code NIMBLE model code, usually created with `nimble::nimbleCode()`.
 #' @param data Named list with the observed data used by the model.
 #' @param constants Named list with model constants.
-#' @param inits Initial values for the MCMC chains.
-#' @param nchains Number of MCMC chains to run. Defaults to 3.
+#' @param inits Optional function returning initial values for each MCMC chain.
+#' @param nchains Positive integer specifying the number of MCMC chains to run.
+#'   Defaults to `3`.
 #' @param seeds Numeric or integer vector with one seed per chain. If `NULL`,
 #'   seeds are set to `1:nchains`.
 #' @param summary If `TRUE`, posterior summaries are calculated when
 #'   multiple chains are available.
-#' @param monitors Character vector with the names of the model variables to
-#'   return in the posterior samples. If `NULL`, the default monitored variables
-#'   from the NIMBLE MCMC configuration are returned.
-#' @param ntfyAccount Optional account or topic used by `notify()` to send a
-#'   notification when the model run finishes.
-#' @param email If `TRUE`, an email notification is sent through `notify()`.
+#' @param monitors Optional character vector with the names of the model
+#'   variables to return in the posterior samples. If `NULL`, all variables
+#'   monitored by the MCMC configuration are returned.
+#' @param ntfyAccount Optional email address or ntfy topic used to send a
+#'   notification when the model run finishes. If `NULL`, no notification
+#'   is sent.
+#' @param email Logical value indicating whether the notification should be
+#'   sent by email (`TRUE`) or through the ntfy app (`FALSE`).
+#'   The default is `FALSE`.
 #' @param WAIC If `TRUE`, the WAIC is calculated from the posterior samples.
 #'   The stochastic parent nodes of the data nodes are automatically added to
 #'   the internal monitored variables required for WAIC calculation.
 #' @param HMC If `TRUE`, the model is configured to use HMC sampling
-#'   inside `runParallel()`.
-#' @param replaceSamplers Optional object passed to `runParallel()` to replace
-#'   default NIMBLE samplers.
+#'   inside `runChain()`.
+#' @param replaceSamplers Optional list used to replace selected NIMBLE samplers.
 #' @param parallel If `TRUE`, chains are run in parallel using a cluster with
 #'   one worker per chain. If `FALSE`, chains are run sequentially.
 #' @param control.model Optional list of arguments passed to `nimble::nimbleModel()`.
@@ -33,16 +36,26 @@
 #'   `nimble::configureMCMC()` or `nimbleHMC::configureHMC()`.
 #' @param control.build Optional list of arguments passed to
 #'   `nimble::buildMCMC()`.
-#' @param ... Additional arguments passed to `nimble::runMCMC()` through
-#'   `runParallel()`.
+#' @param ... Additional MCMC run arguments passed through `runChain()`,
+#'   such as `niter`, `nburnin` and `thin`.
+#' @param modelObjects Optional named list of zero-argument functions creating
+#'   fresh, uncompiled specialized NIMBLE objects, such as those created by
+#'   [lerouxCAR()]. Names must match the objects used in the model code.
+#'   Each model receives its own instances of these objects. When
+#'   `parallel = FALSE`, chains using specialized objects are run sequentially
+#'   in separate R worker sessions.
 #'
-#' @returns A list with at least the following elements:
+#' @returns A list containing:
 #' \describe{
 #'   \item{samples}{Posterior samples as a `coda::mcmc.list` object.}
-#'   \item{summary}{Posterior summary returned by `MCMCvis::MCMCsummary()`, if
-#'   `summary = TRUE` and multiple chains are available.}
-#'   \item{WAIC}{WAIC value, if `WAIC = TRUE`.}
-#'   \item{total.time}{Total computation time in seconds.}
+#'   \item{summary}{Posterior summary, if `summary = TRUE`, multiple chains
+#'     are available and the summary is successfully calculated.}
+#'   \item{WAIC}{WAIC result, if `WAIC = TRUE`. If the calculation fails,
+#'     `NA` is returned in this element.}
+#'   \item{sampler.times}{Named list of data frames containing the sampler type,
+#'     target nodes and accumulated computation time in seconds for each
+#'     MCMC chain.}
+#'   \item{total.time}{Total elapsed time in seconds.}
 #' }
 #'
 #' @examples
@@ -57,7 +70,9 @@
 #'
 #' data <- list(y = rnorm(50))
 #' constants <- list(N = 50)
-#' inits <- list(mu = 0, sigma = 1)
+#' inits <- function() {
+#'   list(mu = 0, sigma = 1)
+#' }
 #'
 #' fit <- pNimble(code = code,
 #'                data = data,
@@ -69,17 +84,21 @@
 #'
 #' fit$samples
 #' fit$summary
+#' fit$sampler.times
+#' fit$total.time
 #' }
 #'
+#' @import nimble
+#' @import nimbleHMC
 #' @export
 pNimble <- function(code = NULL, data = NULL, constants = NULL, inits = NULL,
                     nchains = 3, seeds = NULL, summary = TRUE, monitors = NULL,
                     ntfyAccount = NULL, email = FALSE, WAIC = FALSE, HMC = FALSE,
                     replaceSamplers = NULL, parallel = TRUE,
                     control.model = NULL, control.compile = NULL,
-                    control.configure = NULL, control.build = NULL, ...) {
+                    control.configure = NULL, control.build = NULL, ..., modelObjects = NULL) {
 
-  # Initial arrangements and checkings
+  # Record the starting time
   time.start <- Sys.time()
 
   # Send notification when the function exits, even if an error occurs
@@ -114,10 +133,10 @@ pNimble <- function(code = NULL, data = NULL, constants = NULL, inits = NULL,
   if (is.null(control.compile)) control.compile <- list()
   if (is.null(control.build)) control.build <- list()
 
-  # Use one seed per chain if seeds are not specified
+  # Set default seeds when none are provided
   if (is.null(seeds)) seeds <- 1:nchains
 
-  # Check that all input arguments are valid before running NIMBLE
+  # Validate the main input arguments
   checkArguments(inits = inits, nchains = nchains, seeds = seeds, summary = summary,
                  monitors = monitors, ntfyAccount = ntfyAccount, email = email,
                  WAIC = WAIC, HMC = HMC, replaceSamplers = replaceSamplers, parallel = parallel,
@@ -129,8 +148,46 @@ pNimble <- function(code = NULL, data = NULL, constants = NULL, inits = NULL,
     stop("Package 'nimbleHMC' is required when HMC = TRUE.")
   }
 
-  # Parallelized call to Nimble
-  if (parallel) {
+  # Validate the specialized model object specifications
+  if (is.list(modelObjects) && length(modelObjects) == 0L) modelObjects <- NULL
+  if (!is.null(modelObjects)) {
+    objectNames <- names(modelObjects)
+    if (!is.list(modelObjects) || is.null(objectNames) ||
+        anyNA(objectNames) || any(!nzchar(objectNames)) ||
+        anyDuplicated(objectNames) ||
+        !all(vapply(modelObjects, is.function, logical(1)))) {
+      stop("modelObjects must be a named list of zero-argument functions.")
+    }
+    if (any(objectNames %in% c("dcar_leroux", "rcar_leroux"))) {
+      stop("modelObjects names cannot replace dcar_leroux or rcar_leroux.")
+    }
+  }
+
+  # Run the MCMC chains
+  if (!is.null(modelObjects)) {
+
+    # The same worker infrastructure is used in both modes. In sequential
+    # mode, each cluster has one worker and is stopped before the next chain.
+    runChains <- function(chainSeeds) {
+      cl <- startModelObjectWorkers(length(chainSeeds), modelObjects,
+                                    show.output = !parallel)
+      on.exit(parallel::stopCluster(cl), add = TRUE)
+      parallel::parLapply(cl, chainSeeds, runChain, inits = inits,
+                          control.model = control.model,
+                          control.compile = control.compile,
+                          control.configure = control.configure,
+                          control.build = control.build,
+                          HMC = HMC, replaceSamplers = replaceSamplers,
+                          WAIC = WAIC, modelObjectNames = names(modelObjects), ...)
+    }
+
+    if (parallel) {
+      resul <- runChains(seeds)
+    } else {
+      resul <- lapply(seeds, function(seed) runChains(seed)[[1L]])
+    }
+
+  } else if (parallel) {
 
     # A cluster with one worker per chain is created
     my.cluster <- parallel::makeCluster(nchains)
@@ -158,7 +215,7 @@ pNimble <- function(code = NULL, data = NULL, constants = NULL, inits = NULL,
     }
 
     # Run one independent NIMBLE chain for each seed in parallel
-    resul <- parallel::parLapply(cl = my.cluster, X = seeds, fun = runParallel, inits = inits,
+    resul <- parallel::parLapply(cl = my.cluster, X = seeds, fun = runChain, inits = inits,
                                  control.model = control.model, control.compile = control.compile,
                                  control.configure = control.configure, control.build = control.build,
                                  HMC = HMC, replaceSamplers = replaceSamplers, WAIC = WAIC, ...)
@@ -170,24 +227,29 @@ pNimble <- function(code = NULL, data = NULL, constants = NULL, inits = NULL,
   } else {
 
     # Run one independent NIMBLE chain for each seed sequentially
-    resul <- lapply(X = seeds, FUN = runParallel, inits = inits,
+    resul <- lapply(X = seeds, FUN = runChain, inits = inits,
                     control.model = control.model, control.compile = control.compile,
                     control.configure = control.configure, control.build = control.build,
                     HMC = HMC, replaceSamplers = replaceSamplers, WAIC = WAIC, ...)
   }
 
-  # Output arrangement
+  # Organize the results from all MCMC chains
 
   # Name the outputs according to the chain number
   names(resul) <- paste0("chain", 1:length(resul))
   resul2 <- list()
 
   # Convert the raw samples into a coda mcmc.list object
-  samples.all <- coda::as.mcmc.list(lapply(resul, function(x) {coda::as.mcmc(x)}))
+  samples.all <- coda::as.mcmc.list(lapply(resul, function(x) {coda::as.mcmc(x$samples)}))
 
-  # Keep only the variables requested by the user in the final posterior samples
+  # Store all posterior samples before applying the user's monitor selection
   resul2$samples <- samples.all
 
+  # Add sampler computation times for each chain
+  resul2$sampler.times <- lapply(resul, function(x) x$sampler.times)
+
+  # Restrict the returned samples to the requested variables, while
+  # retaining the complete samples for WAIC calculation
   if (!is.null(monitors)) {
 
     sample.names <- colnames(samples.all[[1]])
@@ -226,16 +288,19 @@ pNimble <- function(code = NULL, data = NULL, constants = NULL, inits = NULL,
         if (length(Var0s) > 0 | length(NAs) > 0) {
 
           # Remove problematic variables before calculating the standard summary
-          aux <- lapply(resul2$samples, function(x) {x[, -c(Var0s, NAs)]})
+          aux <- lapply(resul2$samples, function(x) {x[, -c(Var0s, NAs), drop = FALSE]})
           summary.out <- MCMCvis::MCMCsummary(aux)
 
           if (length(Var0s) > 0) {
 
             # Add summary rows manually for variables with zero variance
-            newSummaries <- cbind(apply(AllSamples[, Var0s], 2, mean),
-                                  rep(0, length(Var0s)), rep(0, length(Var0s)),
-                                  rep(0, length(Var0s)), rep(0, length(Var0s)),
+            constant.values <- colMeans(AllSamples[, Var0s, drop = FALSE])
+
+            newSummaries <- cbind(constant.values, rep(0, length(Var0s)),
+                                  constant.values, constant.values,
+                                  constant.values,
                                   rep(NA, length(Var0s)), rep(NA, length(Var0s)))
+
             rownames(newSummaries) <- colnames(AllSamples)[Var0s]
             colnames(newSummaries) <- colnames(summary.out)
             summary.out <- rbind(summary.out, newSummaries)
@@ -284,15 +349,42 @@ pNimble <- function(code = NULL, data = NULL, constants = NULL, inits = NULL,
     # Try to calculate WAIC, but return posterior samples if WAIC fails
     WAIC.result <- tryCatch({
 
-      # Register the Leroux CAR distribution before rebuilding the model for WAIC
-      load_leroux()
+      if (!is.null(modelObjects)) {
+        # Create an independent worker with fresh specialized objects
+        # to rebuild the model for WAIC calculation
+        cl <- startModelObjectWorkers(1L, modelObjects, show.output = FALSE)
+        tryCatch(
+          parallel::clusterCall(cl, calculateModelObjectWAIC,
+                                control.model, names(modelObjects),
+                                do.call(rbind, samples.all))[[1L]],
+          finally = parallel::stopCluster(cl)
+        )
+      } else {
+        # Calculate WAIC without displaying informational console output
+        invisible(utils::capture.output(
+          waic <- suppressMessages({
 
-      # Rebuild and compile the model to calculate WAIC from the posterior samples
-      model.nimble <- nimble::nimbleModel(code = code, data = data, constants = constants,
-                                          check = FALSE, calculate = FALSE, buildDerivs = FALSE)
-      cmodel <- nimble::compileNimble(model.nimble)
+            # Register the Leroux CAR distribution
+            load_leroux()
 
-      nimble::calculateWAIC(do.call(rbind, samples.all), cmodel)
+            # Rebuild and compile the model using the original model specification
+            control.waic.model <- control.model
+            control.waic.model$check <- FALSE
+            control.waic.model$calculate <- FALSE
+            control.waic.model$buildDerivs <- FALSE
+
+            model.nimble <- do.call(nimble::nimbleModel,
+                                    control.waic.model,
+                                    quote = TRUE)
+
+            cmodel <- nimble::compileNimble(model.nimble)
+
+            nimble::calculateWAIC(do.call(rbind, samples.all), cmodel)
+          })
+        ))
+
+        waic
+      }
 
     }, error = function(e) {
 
@@ -307,8 +399,7 @@ pNimble <- function(code = NULL, data = NULL, constants = NULL, inits = NULL,
 
   # Add total computation time to the output object
   time.end <- Sys.time()
-  resul2$total.time <- as.numeric(difftime(time.end, time.start,
-                                           units = "secs"))
+  resul2$total.time <- as.numeric(difftime(time.end, time.start, units = "secs"))
 
   return(resul2)
 }

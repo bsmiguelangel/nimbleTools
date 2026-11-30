@@ -1,64 +1,62 @@
 #' Send completion notification
 #'
-#' Print the elapsed time and send a notification when requested.
+#' Print the elapsed running time and optionally send a notification by
+#' email or through the ntfy app.
 #'
 #' @param time Numeric value with the elapsed running time in seconds.
-#' @param email Logical value indicating whether an email notification should be
-#'   sent.
+#' @param email Logical value indicating whether the notification should be
+#'   sent by email (`TRUE`) or through the ntfy app (`FALSE`).
 #' @param ntfyAccount Optional email address or ntfy topic used to send the
-#'   notification.
+#'   notification. If `NULL`, no notification is sent.
 #' @param model Model name or expression included in the notification message.
 #'
-#' @returns `NULL`. The function prints the elapsed time and sends a notification
-#'   when requested.
+#' @returns `NULL`. The function prints the elapsed running time and sends
+#'   a notification when requested.
 #'
 #' @keywords internal
 notify <- function(time, email, ntfyAccount, model) {
 
-  if (time < 300) {
+  if (time < 60) {
     cat(paste0("Elapsed time: ", round(time, 2), " seconds.\n"))
-    theMessage <- paste0("Nimble has just finished ",
+    theMessage <- paste0("NIMBLE has finished running model ", model, " ",
                          format(Sys.time(), "(%b %d, %X)"),
-                         " to run model ", model,
                          " with a total running time of ",
                          round(time, 2), " seconds.")
   } else {
     if (time < 3600) {
       cat(paste0("Elapsed time: ", round(time / 60, 2), " minutes.\n"))
-      theMessage <- paste0("Nimble has just finished ",
+      theMessage <- paste0("NIMBLE has finished running model ", model, " ",
                            format(Sys.time(), "(%b %d, %X)"),
-                           " to run model ", model,
                            " with a total running time of ",
                            round(time / 60, 2), " minutes.")
     } else {
       cat(paste0("Elapsed time: ", round(time / 3600, 2), " hours.\n"))
-      theMessage <- paste0("Nimble has just finished ",
+      theMessage <- paste0("NIMBLE has finished running model ", model, " ",
                            format(Sys.time(), "(%b %d, %X)"),
-                           " to run model ", model,
                            " with a total running time of ",
                            round(time / 3600, 2), " hours.")
     }
   }
 
   if (is.null(ntfyAccount) & email == TRUE) {
-    cat("No email account to notify. No notification has been sent.")
+    cat("No email address provided. No notification has been sent.\n")
   }
 
   if (!is.null(ntfyAccount)) {
     if (email) {
       resul <- try(ntfy::ntfy_send(message = theMessage,
-                                   title = "Nimble has finished",
-                                   topic = "NimbleTools",
+                                   title = "NIMBLE has finished",
+                                   topic = "nimbleTools",
                                    email = ntfyAccount))
       if (inherits(resul, "try-error")) {
-        cat("Ntfy error. Possibly the email account is invalid or the limit for the daily number of emails has been reached. Try the option email = FALSE and use the ntfy app.")
+        cat("ntfy error. The email address may be invalid or the daily email limit may have been reached. Try setting email = FALSE and using the ntfy app.\n")
       }
     } else {
       resul <- try(ntfy::ntfy_send(message = theMessage,
-                                   title = "Nimble has finished",
+                                   title = "NIMBLE has finished",
                                    topic = ntfyAccount))
       if (inherits(resul, "try-error")) {
-        cat("Ntfy error. Possibly the subscribed topic in Ntfy is invalid or the limit for the daily number of push messages to the ntfy app has been reached. Check these issues.")
+        cat("ntfy error. The topic may be invalid or the daily notification limit may have been reached.\n")
       }
     }
   }

@@ -1,7 +1,7 @@
 #' Monitor MCMC diagnostics
 #'
-#' Monitor MCMC diagnostics and optionally produce traceplots for selected
-#' parameters.
+#' Monitor MCMC diagnostics and optionally produce traceplots and density
+#' plots for selected parameters.
 #'
 #' The function can be used with posterior samples from `pNimble()` or from
 #' other MCMC models. When available, the posterior summary stored in the
@@ -9,9 +9,10 @@
 #' calculated using `MCMCvis::MCMCsummary()`.
 #'
 #' Parameters with `Rhat` greater than `Rhat.max` or effective sample size
-#' `n.eff` lower than `n.eff.min` are identified as problematic. Parameters with
-#' no variability or missing diagnostic values, such as reference categories of
-#' factors, are not treated as problematic.
+#' `n.eff` lower than `n.eff.min` are identified as problematic. Parameters
+#' with zero standard deviation and missing `Rhat` values, such as reference
+#' categories of factors, are excluded from this assessment. Missing diagnostic
+#' values alone are not considered problematic.
 #'
 #' If `only.problematic = TRUE`, only parameters with problematic MCMC behaviour
 #' are returned and plotted. If `only.problematic = FALSE`, all selected
@@ -31,13 +32,14 @@
 #' @param n.eff.min Minimum acceptable effective sample size. Parameters with
 #'   `n.eff` lower than this value are identified as problematic. The default
 #'   is `100`.
-#' @param plot Logical value. If `TRUE`, traceplots are produced. The default is
-#'   `TRUE`.
-#' @param round Number of decimal places used for the posterior summary returned
-#'   by the function. When the posterior summary has to be calculated, this
-#'   value is also passed to `MCMCvis::MCMCsummary()`. The default is `4`.
-#' @param type Type of plot produced by `MCMCvis::MCMCtrace()`. The default is
-#'   `"trace"`, which produces traceplots only.
+#' @param plot Logical value. If `TRUE`, plots are produced for the selected
+#'   parameters according to `type`. The default is `TRUE`.
+#' @param round Number of decimal places used for the posterior summary
+#'   returned by the function. If `NULL`, no additional rounding is applied.
+#'   The default is `4`.
+#' @param type Type of plot produced by `MCMCvis::MCMCtrace()`. Possible
+#'   values are `"trace"` for traceplots, `"density"` for density plots,
+#'   and `"both"` for both types of plots. The default is `"trace"`.
 #' @param pdf Logical value passed to `MCMCvis::MCMCtrace()`. If `TRUE`, plots
 #'   are saved to a PDF file. The default is `FALSE`.
 #' @param ind Logical value passed to `MCMCvis::MCMCtrace()`. If `TRUE`,
@@ -60,8 +62,11 @@
 #'   If no problematic parameters are found when `only.problematic = TRUE`, a
 #'   message is printed and `NULL` is returned invisibly.
 #'
+#' @seealso [pNimble()]
+#'
 #' @examples
 #' \dontrun{
+#' # Monitor selected parameters from a pNimble output object
 #' MCMCmonitor(object = fit,
 #'             params = c("rho", "theta", "beta_age"),
 #'             ISB = TRUE,
@@ -98,13 +103,13 @@ MCMCmonitor <- function(object, params = NULL, only.problematic = TRUE,
 
     if (is.null(params)) {
       summary.out <- MCMCvis::MCMCsummary(object = samples,
-                                          round = round)
+                                          round = NULL)
     } else {
       summary.out <- MCMCvis::MCMCsummary(object = samples,
                                           params = params,
                                           exact = exact,
                                           ISB = ISB,
-                                          round = round)
+                                          round = NULL)
     }
 
   } else {
@@ -154,7 +159,7 @@ MCMCmonitor <- function(object, params = NULL, only.problematic = TRUE,
   is.problematic <- summary.check[, "Rhat"] > Rhat.max |
     summary.check[, "n.eff"] < n.eff.min
 
-  # Parameters with missing diagnostic values are not treated as problematic
+  # Missing diagnostic values alone are not considered problematic
   is.problematic[is.na(is.problematic)] <- FALSE
 
   problematic <- summary.check[is.problematic, , drop = FALSE]
