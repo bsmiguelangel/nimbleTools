@@ -12,9 +12,15 @@ This package is a continuation of the routines available at https://github.com/M
 remotes::install_github("bsmiguelangel/nimbleTools")
 ```
 
+To install specifically version `0.5.0`, use:
+
+```r
+remotes::install_github("bsmiguelangel/nimbleTools@v0.5.0")
+```
+
 ## Current version
 
-The current version of `nimbleTools` includes tools to run `NIMBLE` models in parallel, diagnose MCMC output, and use a Leroux CAR distribution in `NIMBLE` model code.
+Version `0.5.0` of `nimbleTools` includes tools to run `NIMBLE` models in parallel, diagnose MCMC output, and use a Leroux CAR distribution in `NIMBLE` model code.
 
 Main features currently included:
 
