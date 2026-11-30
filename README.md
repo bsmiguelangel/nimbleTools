@@ -6,10 +6,10 @@ This package is a continuation of the routines available at https://github.com/M
 
 ## Installation
 
-`nimbleTools` can be installed from `GitHub` as follows:
+Version `1.0.0` of `nimbleTools` can be installed from `GitHub` as follows:
 
 ```r
-remotes::install_github("bsmiguelangel/nimbleTools")
+remotes::install_github("bsmiguelangel/nimbleTools@v1.0.0")
 ```
 
 ## Current version
