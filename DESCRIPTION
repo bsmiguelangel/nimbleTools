@@ -1,10 +1,10 @@
 Package: nimbleTools
-Title: Tools for Running and Diagnosing NIMBLE Models
-Version: 0.5.0
+Title: Tools for Running and Diagnosing 'NIMBLE' Models
+Version: 1.0.0
 Authors@R: c(
     person("Miguel Ángel", "Beltrán-Sánchez", , "angel.beltran@uv.es", role = c("aut", "cre")),
     person("Miguel Ángel", "Martínez-Beneito", , "miguel.a.martinez@uv.es", role = "aut"))
-Description: Provides tools for running 'NIMBLE' MCMC chains in parallel, diagnosing problematic MCMC behaviour, and using a Leroux CAR distribution in 'NIMBLE' model code. Optional features include posterior summaries, WAIC calculation, and HMC sampling.
+Description: Provides tools for running 'NIMBLE' Markov chain Monte Carlo (MCMC) chains sequentially or in parallel, diagnosing problematic MCMC behaviour, measuring sampler-level computation times, and using a Leroux conditional autoregressive (CAR) distribution in 'NIMBLE' model code. Optional features include posterior summaries, calculation of the widely applicable information criterion (WAIC), and Hamiltonian Monte Carlo (HMC) sampling.
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
@@ -12,7 +12,8 @@ RoxygenNote: 8.0.0
 Imports: 
     coda,
     MCMCvis,
-    nimble,
+    methods,
     ntfy
-Suggests: 
+Depends: 
+    nimble,
     nimbleHMC

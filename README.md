@@ -14,25 +14,37 @@ remotes::install_github("bsmiguelangel/nimbleTools")
 
 ## Current version
 
-The current version of `nimbleTools` includes tools to run `NIMBLE` models in parallel, diagnose MCMC output, and use a Leroux CAR distribution in `NIMBLE` model code.
+Version `1.0.0` of `nimbleTools` includes tools to run `NIMBLE` models sequentially or in parallel, diagnose MCMC output, and use a Leroux CAR distribution in `NIMBLE` model code.
 
 Main features currently included:
 
-* `pNimble()`, a function to run independent `NIMBLE` MCMC chains in parallel and return posterior samples with optional summaries, WAIC, notifications, and total computation time.
+* `pNimble()`, a function to run independent `NIMBLE` MCMC chains sequentially or in parallel and return posterior samples with optional summaries, WAIC, notifications, sampler-level computation times, and total computation time.
 * Optional posterior summaries using `MCMCvis`, with safe error handling so that posterior samples are still returned if summaries cannot be calculated.
 * Optional calculation of WAIC from posterior samples, with safe error handling so that posterior samples are still returned if WAIC cannot be calculated.
 * Optional use of HMC sampling through `nimbleHMC`.
 * Support for replacing selected default `NIMBLE` samplers.
 * Support for user-specified monitored variables.
+* Support for specialized `NIMBLE` objects through the `modelObjects` argument.
 * Notification system using `ntfy`.
-* `MCMCmonitor()`, a function to identify parameters with problematic MCMC behaviour and optionally produce traceplots for problematic or user-selected parameters.
-* `dcar_leroux()`, a Leroux CAR density function for use in `NIMBLE` models.
-* `rcar_leroux()`, the corresponding random generation function required by `NIMBLE`. It currently generates independent normal values for compatibility with `NIMBLE`, not exact simulations from the Leroux CAR distribution.
-* `lerouxObjects()`, a helper function to construct the objects required by `dcar_leroux()` from different neighbourhood representations, including a binary neighbourhood matrix, `WinBUGS` objects `adj` and `num`, and graph objects.
-* Support for a zero-mean constraint in the Leroux CAR distribution through the `zero_mean` argument.
-* Adaptation of the Leroux CAR distribution to support HMC methods, including the use of `ADbreak()` to avoid unnecessary derivatives.
+* `MCMCmonitor()`, a function to identify parameters with potential convergence or mixing problems based on `Rhat` and effective sample size, and optionally produce traceplots and posterior density plots for problematic or user-selected parameters.
+* `lerouxCAR()`, a setup-based implementation of the Leroux CAR distribution that accepts standard neighbourhood inputs and precomputes the quantities required for density evaluation, providing `dcar()` and `rcar()` methods.
+* `dcar_leroux()` and `rcar_leroux()`, the original density and random generation functions for the Leroux CAR distribution.
+* `lerouxObjects()`, a helper function to construct the neighbourhood quantities used by both Leroux CAR implementations from different neighbourhood representations, including a binary neighbourhood matrix, `WinBUGS` vectors `adj` and `num`, and graph objects.
+* Support for a stochastic zero-mean constraint in both Leroux CAR implementations through the `zero_mean` argument, with adjustable strength through the `zero_mean_strength` argument.
+* Compatibility of both Leroux CAR implementations with standard MCMC and HMC sampling, sequential and parallel execution, and WAIC calculation.
+* Auxiliary random generation functions for compatibility with `NIMBLE`, which generate independent normal values, centered when `zero_mean = 1`, rather than exact draws from the Leroux CAR distribution.
 
 ## History
+
+### Version `1.0.0`
+
+* Added automatic loading of `nimble` and `nimbleHMC` when loading `nimbleTools`, so users no longer need to load these packages separately.
+* Added sampler-level computation times to the output of `pNimble()`, allowing users to identify computational bottlenecks in each MCMC chain.
+* Added `lerouxCAR()`, a new setup-based implementation of the Leroux CAR distribution that accepts standard neighbourhood inputs (a binary neighbourhood matrix, `adj` and `num` vectors, or graph objects) and precomputes `Lambda` and `from.to`, simplifying model specification in `NIMBLE`.
+* Added the `zero_mean_strength` argument to both Leroux CAR implementations, allowing users to control the strength of the zero-mean constraint. The default value is `100`.
+* Added the `modelObjects` argument to `pNimble()` to support specialized `NIMBLE` objects in sequential and parallel MCMC execution and WAIC calculation.
+* Preserved compatibility with the original `dcar_leroux()` and `rcar_leroux()` functions.
+* Improved the documentation and examples for the package functions.
 
 ### Version `0.5.0`
 
@@ -59,17 +71,10 @@ Main features currently included:
 
 ## To do
 
-### Before the first CRAN submission
-
-* Make `pNimble()` work without requiring users to call `library(nimble)` or `library(nimbleHMC)` themselves. _Check standard MCMC and HMC in a fresh R session._
-* Update `dcar_leroux()` to accept standard spatial neighbourhood inputs, similar to those used by `NIMBLE`'s ICAR distribution. _Explore using `nimbleFunction` setup code to compute `Lambda` and `from.to` once per model._
-* Check whether `nimble::as.carAdjacency()` can help prepare the neighbourhood inputs. _Compare its output with the inputs needed by the new Leroux setup._
-* Move the registration of the Leroux CAR distribution from `runParallel()` to package loading. _Check that the distribution is available in parallel workers._
-* Return sampler-level computation times by default in `pNimble()`. _Check how to collect them with `getTimes()` and report them across chains. This may require changes to the way MCMC chains are run._
-* Submit version `1.0.0` to CRAN. _Update the documentation and examples, test the changes, and run the final package checks before submission._
-
-### Other tasks
-
-* Assess the sensitivity of the adaptation parameter used in the zero-mean constraint, currently fixed at `10`. _It requires additional simulation studies._
-* Implement exact random generation from the Leroux CAR distribution, following GMRF simulation methods such as those described by Rue and Held. _The current `rcar_leroux()` function is only included for `NIMBLE` compatibility._
+* Assess the sensitivity of the `zero_mean_strength` parameter used in the stochastic zero-mean constraint, currently set to `100` by default. _Additional simulation studies are required._
+* Implement exact random generation from the Leroux CAR distribution, following GMRF simulation methods such as those described by Rue and Held. _The current random generation functions are only included for `NIMBLE` compatibility._
 * Explore the implementation of a BYM2 spatial prior in `NIMBLE`, alongside the Leroux CAR distribution. _Its implementation and compatibility with HMC need to be checked._
+
+## Funding
+
+The development of `nimbleTools` has been supported by the projects PID2022-136455NB-I00, funded by the Ministerio de Ciencia, Innovación y Universidades of Spain (MCIN/AEI/10.13039/501100011033) and the European Regional Development Fund (FEDER, EU), and PID2025-172789NB-I00 (BAYESIANS-10.0), funded by the Ministerio de Ciencia, Innovación y Universidades of Spain (MICIU/AEI/10.13039/501100011033). Additional funding has been provided by the Dirección General de Ciencia e Investigación (Generalitat Valenciana) through project CIAICO/2026/165.

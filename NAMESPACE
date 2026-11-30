@@ -2,6 +2,10 @@
 
 export(MCMCmonitor)
 export(dcar_leroux)
+export(lerouxCAR)
 export(lerouxObjects)
 export(pNimble)
 export(rcar_leroux)
+import(methods)
+import(nimble)
+import(nimbleHMC)
