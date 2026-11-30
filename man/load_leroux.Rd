@@ -2,15 +2,18 @@
 % Please edit documentation in R/load_leroux.R
 \name{load_leroux}
 \alias{load_leroux}
-\title{Load Leroux distribution}
+\title{Register the Leroux CAR distribution}
 \usage{
 load_leroux()
 }
 \value{
-No return value.
+No return value. Called for its side effect of registering the
+distribution in NIMBLE.
 }
 \description{
-Register the Leroux CAR distribution so that it can be used in NIMBLE model
-code.
+Register the Leroux CAR distribution implemented by \code{\link[=dcar_leroux]{dcar_leroux()}} and
+\code{\link[=rcar_leroux]{rcar_leroux()}} so that it can be used in NIMBLE model code. Any previous
+registration of the distribution is removed before registering the current
+definition.
 }
 \keyword{internal}

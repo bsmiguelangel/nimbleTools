@@ -11,44 +11,50 @@ lerouxObjects(W = NULL, adj = NULL, num = NULL, graph = NULL)
 correspond to the same spatial units. The matrix must be square,
 symmetric, contain only \code{0} and \code{1} values, and have a zero diagonal.}
 
-\item{adj}{Optional vector containing the ID numbers of the adjacent areas
-for each area, using the usual \code{WinBUGS} neighbourhood representation.
-This argument must be provided together with \code{num}.}
+\item{adj}{Optional vector containing the indices of adjacent areas for each
+area, using the usual \code{WinBUGS} neighbourhood representation. Must be
+provided together with \code{num}.}
 
 \item{num}{Optional vector giving the number of neighbours of each area,
-using the usual \code{WinBUGS} neighbourhood representation. Its length must be
-equal to the total number of areas. This argument must be provided together
-with \code{adj}.}
+using the usual \code{WinBUGS} neighbourhood representation. Its length must
+equal the total number of areas. Must be provided together with \code{adj}.}
 
-\item{graph}{Optional graph representation. This can be an object of class
-\code{nb}, such as those produced by \code{spdep::poly2nb()}, a dense or sparse
-adjacency matrix used in INLA models, or an INLA-like graph object with a
-list of neighbours.}
+\item{graph}{Optional graph representation. This can be an \code{spdep} \code{nb}
+object (such as one produced by \code{spdep::poly2nb()}), a dense or sparse
+adjacency matrix (including those used in INLA), or an INLA-like graph
+object containing a list of neighbours in its \code{nbs} element (such as one
+returned by \code{INLA::inla.read.graph()}). For matrices supplied as \code{graph},
+nonzero entries are treated as neighbours.}
 }
 \value{
 A list with the following elements:
 \describe{
 \item{from.to}{Matrix with two columns defining the distinct neighbouring
-pairs. Each row contains the indices of two neighbouring spatial units.}
+pairs. Each row contains the indices of two neighbouring spatial units.
+Each neighbouring pair is included once, with the first index smaller
+than the second.}
 \item{Lambda}{Numeric vector containing the eigenvalues of
-\eqn{\boldsymbol{D} - \boldsymbol{W}}.}
+\eqn{\boldsymbol{D} - \boldsymbol{W}}, with one eigenvalue per spatial
+unit.}
 \item{NDist}{Number of distinct neighbouring pairs.}
 }
 }
 \description{
-Construct the objects required by \code{dcar_leroux()} from different
-neighbourhood representations.
+Construct the objects required by \code{\link[=dcar_leroux]{dcar_leroux()}} and used internally by
+\code{\link[=lerouxCAR]{lerouxCAR()}} from different neighbourhood representations.
 }
 \details{
-The function can take a binary adjacency matrix \code{W}, the usual \code{WinBUGS}
-neighbourhood objects \code{adj} and \code{num}, or a graph object.
+The function accepts a binary adjacency matrix \code{W}, the usual \code{WinBUGS}
+neighbourhood objects \code{adj} and \code{num}, or a graph representation.
 
-The argument \code{W} should be a binary adjacency matrix. It can be created
-manually or obtained by converting a neighbourhood object using, for example,
-\code{spdep::nb2mat(Neigh, style = "B", zero.policy = TRUE)}, where \code{Neigh} is an
-object produced by \code{spdep::poly2nb()}. If the \code{poly2nb()} neighbourhood
-object itself is used directly, it should be passed through the \code{graph}
-argument, not through \code{W}.
+The argument \code{W} must be a binary adjacency matrix. For example, it can be
+obtained from an \code{spdep} neighbourhood object \code{Neigh} using
+\code{spdep::nb2mat(Neigh, style = "B", zero.policy = TRUE)}. An \code{nb} object
+produced by \code{spdep::poly2nb()} can instead be passed directly through
+the \code{graph} argument. The \code{graph} argument also accepts dense or sparse
+adjacency matrices and INLA-like graph objects containing a list of
+neighbours in the \code{nbs} element. When \code{graph} is a matrix, nonzero entries
+are treated as neighbours.
 
 The function returns the matrix of distinct neighbouring pairs \code{from.to},
 the number of distinct neighbouring pairs \code{NDist}, and the eigenvalues
@@ -56,19 +62,24 @@ the number of distinct neighbouring pairs \code{NDist}, and the eigenvalues
 \eqn{\boldsymbol{D}} is the diagonal matrix of row sums of \code{W}.
 
 Exactly one neighbourhood representation must be provided: either \code{W},
-both \code{adj} and \code{num}, or \code{graph}.
+both \code{adj} and \code{num}, or \code{graph}. \code{\link[=lerouxCAR]{lerouxCAR()}} uses this function in its
+\code{setup} code to compute the neighbourhood quantities once when the
+distribution object is created.
 }
 \examples{
+# Binary neighbourhood matrix for three spatial units
 W <- matrix(c(0, 1, 0,
               1, 0, 1,
               0, 1, 0),
             nrow = 3, byrow = TRUE)
 
+# Construct the neighbourhood objects from W
 leroux.obj <- lerouxObjects(W = W)
 leroux.obj$from.to
 leroux.obj$Lambda
 leroux.obj$NDist
 
+# Construct the neighbourhood objects from adj and num
 adj <- c(2, 1, 3, 2)
 num <- c(1, 2, 1)
 
@@ -77,6 +88,7 @@ leroux.obj$from.to
 leroux.obj$Lambda
 leroux.obj$NDist
 
+# Construct the neighbourhood objects from a graph
 graph <- list(nbs = list(2, c(1, 3), 2))
 class(graph) <- "inla.graph"
 
@@ -86,6 +98,7 @@ leroux.obj$Lambda
 leroux.obj$NDist
 
 \dontrun{
+# Construct the neighbourhood objects from spatial polygons
 Neigh <- spdep::poly2nb(cartography)
 
 W <- spdep::nb2mat(Neigh, style = "B", zero.policy = TRUE)
@@ -94,11 +107,13 @@ leroux.obj$from.to
 leroux.obj$Lambda
 leroux.obj$NDist
 
+# Use an spdep nb object directly
 leroux.obj <- lerouxObjects(graph = Neigh)
 leroux.obj$from.to
 leroux.obj$Lambda
 leroux.obj$NDist
 
+# Use an INLA graph object
 graph <- INLA::inla.read.graph("graph.file")
 leroux.obj <- lerouxObjects(graph = graph)
 leroux.obj$from.to
@@ -108,5 +123,5 @@ leroux.obj$NDist
 
 }
 \seealso{
-\code{\link[=dcar_leroux]{dcar_leroux()}}
+\code{\link[=dcar_leroux]{dcar_leroux()}}, \code{\link[=rcar_leroux]{rcar_leroux()}}, \code{\link[=lerouxCAR]{lerouxCAR()}}
 }

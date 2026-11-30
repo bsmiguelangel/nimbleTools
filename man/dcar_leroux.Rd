@@ -4,7 +4,16 @@
 \alias{dcar_leroux}
 \title{Density function for the Leroux CAR distribution}
 \usage{
-dcar_leroux(x, rho, sd, Lambda, from.to, zero_mean = 0, log = 0)
+dcar_leroux(
+  x,
+  rho,
+  sd,
+  Lambda,
+  from.to,
+  zero_mean = 0,
+  zero_mean_strength = 100,
+  log = 0
+)
 }
 \arguments{
 \item{x}{Numeric vector of spatial random effects.}
@@ -13,26 +22,30 @@ dcar_leroux(x, rho, sd, Lambda, from.to, zero_mean = 0, log = 0)
 weak spatial dependence, while values close to 1 correspond to strong
 spatial dependence.}
 
-\item{sd}{Marginal standard deviation parameter of the spatial random
-effects.}
+\item{sd}{Positive scale parameter of the spatial random effects,
+corresponding to \eqn{\sigma} in the Leroux CAR distribution.}
 
 \item{Lambda}{Numeric vector containing the eigenvalues of
 \eqn{\boldsymbol{D} - \boldsymbol{W}}, where \eqn{\boldsymbol{D}} is the
 diagonal matrix of the numbers of neighbours and \eqn{\boldsymbol{W}} is
-the neighbourhood matrix. This object can be constructed using
-\code{\link[=lerouxObjects]{lerouxObjects()}}.}
+the neighbourhood matrix. This object can be constructed using \code{\link[=lerouxObjects]{lerouxObjects()}}.}
 
 \item{from.to}{Matrix with two columns defining the distinct neighbouring
 pairs. Each row contains the indices of two neighbouring spatial units.
 The implementation assumes that each neighbouring pair is included once.
 This object can be constructed using \code{\link[=lerouxObjects]{lerouxObjects()}}.}
 
-\item{zero_mean}{Numeric indicator. If \code{zero_mean = 1}, a zero-mean
-constraint is added to the spatial random effects. If \code{zero_mean = 0},
-no zero-mean constraint is added. The default is \code{0}.}
+\item{zero_mean}{Numeric indicator. If \code{zero_mean = 1}, a stochastic
+zero-mean constraint is added to the spatial random effects. If
+\code{zero_mean = 0}, no constraint is added. The default is \code{0}.}
+
+\item{zero_mean_strength}{Positive numeric factor controlling the strength
+of the stochastic zero-mean constraint. Larger values impose a stronger
+constraint. The default is \code{100}. This argument has no effect when
+\code{zero_mean = 0}.}
 
 \item{log}{Logical or integer indicator. If \code{TRUE}, the log-density is
-returned. If \code{FALSE}, the density is returned.}
+returned. If \code{FALSE}, the density is returned. The default is \code{FALSE}.}
 }
 \value{
 The density or log-density of the Leroux CAR distribution.
@@ -44,8 +57,8 @@ use in NIMBLE models.
 \details{
 The Leroux CAR prior is a spatial prior for a vector of random effects
 \eqn{\boldsymbol{\theta} = (\theta_1, \dots, \theta_K)}. Given a spatial
-neighbourhood matrix \eqn{\boldsymbol{W}}, the model can be written through
-the full conditional distributions
+binary neighbourhood matrix \eqn{\boldsymbol{W}}, the model can be written
+through the full conditional distributions
 
 \deqn{
 \theta_k \mid \boldsymbol{\theta}_{-k}, \sigma^2, \rho
@@ -78,30 +91,49 @@ where \eqn{\boldsymbol{D}} is the diagonal matrix of row sums of
 \eqn{\boldsymbol{W}}. The implementation uses the eigenvalues of
 \eqn{\boldsymbol{D} - \boldsymbol{W}} and the list of neighbouring pairs to
 compute the log-density efficiently.
+
+When \code{zero_mean = 1}, a stochastic zero-mean constraint is added through
+a normal density for the mean of the spatial random effects, with mean zero
+and standard deviation \code{sd / (zero_mean_strength * sqrt(NAreas))}, where
+\code{NAreas} is the number of spatial units. Larger values of
+\code{zero_mean_strength} impose a stronger constraint.
 }
 \examples{
-\dontrun{
+# Binary neighbourhood matrix for three spatial units
 W <- matrix(c(0, 1, 0,
               1, 0, 1,
               0, 1, 0),
             nrow = 3, byrow = TRUE)
 
+# Construct the neighbourhood objects
 leroux.obj <- lerouxObjects(W)
 Lambda <- leroux.obj$Lambda
 from.to <- leroux.obj$from.to
 NDist <- leroux.obj$NDist
 NAreas <- nrow(W)
 
-code <- nimble::nimbleCode({
+# Evaluate the density
+dcar_leroux(x = c(-0.2, 0.1, 0.3),
+            rho = 0.65,
+            sd = 1,
+            Lambda = Lambda,
+            from.to = from.to,
+            zero_mean = 0,
+            zero_mean_strength = 100)
+
+# Specify a Leroux CAR prior in NIMBLE model code
+modelCode <- nimble::nimbleCode({
   theta[1:NAreas] ~ dcar_leroux(rho = rho,
-                           sd = 1,
-                           Lambda = Lambda[1:NAreas],
-                           from.to = from.to[1:NDist, 1:2],
-                           zero_mean = 0)
+                                sd = 1,
+                                Lambda = Lambda[1:NAreas],
+                                from.to = from.to[1:NDist, 1:2],
+                                zero_mean = 1,
+                                zero_mean_strength = 100)
+
+  rho ~ dunif(0, 1)
 })
-}
 
 }
 \seealso{
-\code{\link[=rcar_leroux]{rcar_leroux()}}, \code{\link[=lerouxObjects]{lerouxObjects()}}
+\code{\link[=rcar_leroux]{rcar_leroux()}}, \code{\link[=lerouxObjects]{lerouxObjects()}}, \code{\link[=lerouxCAR]{lerouxCAR()}}
 }

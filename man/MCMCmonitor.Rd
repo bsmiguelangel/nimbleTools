@@ -41,15 +41,16 @@ greater than this value are identified as problematic. The default is
 \code{n.eff} lower than this value are identified as problematic. The default
 is \code{100}.}
 
-\item{plot}{Logical value. If \code{TRUE}, traceplots are produced. The default is
-\code{TRUE}.}
+\item{plot}{Logical value. If \code{TRUE}, plots are produced for the selected
+parameters according to \code{type}. The default is \code{TRUE}.}
 
-\item{round}{Number of decimal places used for the posterior summary returned
-by the function. When the posterior summary has to be calculated, this
-value is also passed to \code{MCMCvis::MCMCsummary()}. The default is \code{4}.}
+\item{round}{Number of decimal places used for the posterior summary
+returned by the function. If \code{NULL}, no additional rounding is applied.
+The default is \code{4}.}
 
-\item{type}{Type of plot produced by \code{MCMCvis::MCMCtrace()}. The default is
-\code{"trace"}, which produces traceplots only.}
+\item{type}{Type of plot produced by \code{MCMCvis::MCMCtrace()}. Possible
+values are \code{"trace"} for traceplots, \code{"density"} for density plots,
+and \code{"both"} for both types of plots. The default is \code{"trace"}.}
 
 \item{pdf}{Logical value passed to \code{MCMCvis::MCMCtrace()}. If \code{TRUE}, plots
 are saved to a PDF file. The default is \code{FALSE}.}
@@ -81,8 +82,8 @@ If no problematic parameters are found when \code{only.problematic = TRUE}, a
 message is printed and \code{NULL} is returned invisibly.
 }
 \description{
-Monitor MCMC diagnostics and optionally produce traceplots for selected
-parameters.
+Monitor MCMC diagnostics and optionally produce traceplots and density
+plots for selected parameters.
 }
 \details{
 The function can be used with posterior samples from \code{pNimble()} or from
@@ -91,9 +92,10 @@ other MCMC models. When available, the posterior summary stored in the
 calculated using \code{MCMCvis::MCMCsummary()}.
 
 Parameters with \code{Rhat} greater than \code{Rhat.max} or effective sample size
-\code{n.eff} lower than \code{n.eff.min} are identified as problematic. Parameters with
-no variability or missing diagnostic values, such as reference categories of
-factors, are not treated as problematic.
+\code{n.eff} lower than \code{n.eff.min} are identified as problematic. Parameters
+with zero standard deviation and missing \code{Rhat} values, such as reference
+categories of factors, are excluded from this assessment. Missing diagnostic
+values alone are not considered problematic.
 
 If \code{only.problematic = TRUE}, only parameters with problematic MCMC behaviour
 are returned and plotted. If \code{only.problematic = FALSE}, all selected
@@ -102,6 +104,7 @@ values.
 }
 \examples{
 \dontrun{
+# Monitor selected parameters from a pNimble output object
 MCMCmonitor(object = fit,
             params = c("rho", "theta", "beta_age"),
             ISB = TRUE,
@@ -114,4 +117,7 @@ MCMCmonitor(object = fit,
             ISB = FALSE)
 }
 
+}
+\seealso{
+\code{\link[=pNimble]{pNimble()}}
 }

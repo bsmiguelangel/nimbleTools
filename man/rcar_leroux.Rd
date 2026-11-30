@@ -4,36 +4,54 @@
 \alias{rcar_leroux}
 \title{Random generation function associated with the Leroux CAR distribution}
 \usage{
-rcar_leroux(n, rho, sd, Lambda, from.to, zero_mean = 0)
+rcar_leroux(
+  n,
+  rho,
+  sd,
+  Lambda,
+  from.to,
+  zero_mean = 0,
+  zero_mean_strength = 100
+)
 }
 \arguments{
-\item{n}{Number of observations to simulate. This argument is included for
-compatibility with NIMBLE user-defined distributions.}
+\item{n}{Argument included for compatibility with NIMBLE user-defined
+distributions. It should be set to \code{1}.}
 
 \item{rho}{Spatial dependence parameter. Values close to 0 correspond to
 weak spatial dependence, while values close to 1 correspond to strong
-spatial dependence.}
+spatial dependence. This argument is included for compatibility and
+does not affect the generated values.}
 
-\item{sd}{Marginal standard deviation parameter of the spatial random
-effects.}
+\item{sd}{Positive scale parameter of the spatial random effects,
+corresponding to \eqn{\sigma} in the Leroux CAR distribution.
+It is used as the standard deviation of the normal values generated
+before applying the optional centering.}
 
 \item{Lambda}{Numeric vector containing the eigenvalues of
 \eqn{\boldsymbol{D} - \boldsymbol{W}}, where \eqn{\boldsymbol{D}} is the
 diagonal matrix of the numbers of neighbours and \eqn{\boldsymbol{W}} is
 the neighbourhood matrix. This object can be constructed using
-\code{\link[=lerouxObjects]{lerouxObjects()}}.}
+\code{\link[=lerouxObjects]{lerouxObjects()}}. Its length determines the number of generated values.}
 
 \item{from.to}{Matrix with two columns defining the distinct neighbouring
 pairs. Each row contains the indices of two neighbouring spatial units.
 The implementation assumes that each neighbouring pair is included once.
-This object can be constructed using \code{\link[=lerouxObjects]{lerouxObjects()}}.}
+This object can be constructed using \code{\link[=lerouxObjects]{lerouxObjects()}}. This argument is
+included for compatibility and does not affect the generated values.}
 
 \item{zero_mean}{Numeric indicator. If \code{zero_mean = 1}, generated values are
-centred to have mean zero. If \code{zero_mean = 0}, generated values are not
-centred. The default is \code{0}.}
+centered to have mean zero. If \code{zero_mean = 0}, generated values are not
+centered. The default is \code{0}.}
+
+\item{zero_mean_strength}{Positive numeric factor controlling the strength
+of the stochastic zero-mean constraint in \code{\link[=dcar_leroux]{dcar_leroux()}}. The default
+is \code{100}. This argument is included for compatibility and does not
+affect the random generation function.}
 }
 \value{
-A numeric vector of simulated values.
+A numeric vector of generated values of length equal to the
+number of spatial units.
 }
 \description{
 Simple random generation function associated with \code{\link[=dcar_leroux]{dcar_leroux()}}.
@@ -41,31 +59,34 @@ Simple random generation function associated with \code{\link[=dcar_leroux]{dcar
 \details{
 This function is included for compatibility with NIMBLE user-defined
 distributions. It generates independent normal values with mean zero and
-standard deviation given by the \code{sd} argument. Therefore, it should be
-understood as a simple generator for initial or simulated values, not as an
-exact simulation from the Leroux CAR distribution.
+standard deviation given by the \code{sd} argument, which are optionally centered
+to have mean zero. Therefore, it should be understood as a simple generator
+for initial or simulated values, not as an exact simulation from the Leroux
+CAR distribution.
 }
 \examples{
-\dontrun{
+# Binary neighbourhood matrix for three spatial units
 W <- matrix(c(0, 1, 0,
               1, 0, 1,
               0, 1, 0),
             nrow = 3, byrow = TRUE)
 
+# Construct the neighbourhood objects
 leroux.obj <- lerouxObjects(W)
 
+# Auxiliary random generator (not exact Leroux CAR draws)
 set.seed(1)
 x <- rcar_leroux(n = 1,
                  rho = 0.65,
                  sd = 0.1,
                  Lambda = leroux.obj$Lambda,
                  from.to = leroux.obj$from.to,
-                 zero_mean = 1)
+                 zero_mean = 1,
+                 zero_mean_strength = 100)
 
 x
-}
 
 }
 \seealso{
-\code{\link[=dcar_leroux]{dcar_leroux()}}, \code{\link[=lerouxObjects]{lerouxObjects()}}
+\code{\link[=dcar_leroux]{dcar_leroux()}}, \code{\link[=lerouxObjects]{lerouxObjects()}}, \code{\link[=lerouxCAR]{lerouxCAR()}}
 }

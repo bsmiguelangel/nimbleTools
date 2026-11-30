@@ -9,19 +9,20 @@ notify(time, email, ntfyAccount, model)
 \arguments{
 \item{time}{Numeric value with the elapsed running time in seconds.}
 
-\item{email}{Logical value indicating whether an email notification should be
-sent.}
+\item{email}{Logical value indicating whether the notification should be
+sent by email (\code{TRUE}) or through the ntfy app (\code{FALSE}).}
 
 \item{ntfyAccount}{Optional email address or ntfy topic used to send the
-notification.}
+notification. If \code{NULL}, no notification is sent.}
 
 \item{model}{Model name or expression included in the notification message.}
 }
 \value{
-\code{NULL}. The function prints the elapsed time and sends a notification
-when requested.
+\code{NULL}. The function prints the elapsed running time and sends
+a notification when requested.
 }
 \description{
-Print the elapsed time and send a notification when requested.
+Print the elapsed running time and optionally send a notification by
+email or through the ntfy app.
 }
 \keyword{internal}

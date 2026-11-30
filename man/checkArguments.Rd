@@ -23,17 +23,17 @@ checkArguments(
 )
 }
 \arguments{
-\item{inits}{Initial values for the MCMC chains.}
+\item{inits}{Optional function returning initial values for each MCMC chain.}
 
-\item{nchains}{Number of MCMC chains to run.}
+\item{nchains}{Positive integer specifying the number of MCMC chains to run.}
 
 \item{seeds}{Numeric or integer vector with one seed per chain.}
 
 \item{summary}{Logical value indicating whether posterior summaries should be
 calculated.}
 
-\item{monitors}{Character vector with the names of the model variables to
-monitor.}
+\item{monitors}{Optional character vector with the names of the model
+variables to monitor.}
 
 \item{ntfyAccount}{Optional account or topic used by \code{notify()} to send a
 notification when the model run finishes.}

@@ -2,7 +2,7 @@
 % Please edit documentation in R/pNimble.R
 \name{pNimble}
 \alias{pNimble}
-\title{Run NIMBLE models in parallel}
+\title{Run NIMBLE MCMC chains}
 \usage{
 pNimble(
   code = NULL,
@@ -23,7 +23,8 @@ pNimble(
   control.compile = NULL,
   control.configure = NULL,
   control.build = NULL,
-  ...
+  ...,
+  modelObjects = NULL
 )
 }
 \arguments{
@@ -33,9 +34,10 @@ pNimble(
 
 \item{constants}{Named list with model constants.}
 
-\item{inits}{Initial values for the MCMC chains.}
+\item{inits}{Optional function returning initial values for each MCMC chain.}
 
-\item{nchains}{Number of MCMC chains to run. Defaults to 3.}
+\item{nchains}{Positive integer specifying the number of MCMC chains to run.
+Defaults to \code{3}.}
 
 \item{seeds}{Numeric or integer vector with one seed per chain. If \code{NULL},
 seeds are set to \code{1:nchains}.}
@@ -43,24 +45,26 @@ seeds are set to \code{1:nchains}.}
 \item{summary}{If \code{TRUE}, posterior summaries are calculated when
 multiple chains are available.}
 
-\item{monitors}{Character vector with the names of the model variables to
-return in the posterior samples. If \code{NULL}, the default monitored variables
-from the NIMBLE MCMC configuration are returned.}
+\item{monitors}{Optional character vector with the names of the model
+variables to return in the posterior samples. If \code{NULL}, all variables
+monitored by the MCMC configuration are returned.}
 
-\item{ntfyAccount}{Optional account or topic used by \code{notify()} to send a
-notification when the model run finishes.}
+\item{ntfyAccount}{Optional email address or ntfy topic used to send a
+notification when the model run finishes. If \code{NULL}, no notification
+is sent.}
 
-\item{email}{If \code{TRUE}, an email notification is sent through \code{notify()}.}
+\item{email}{Logical value indicating whether the notification should be
+sent by email (\code{TRUE}) or through the ntfy app (\code{FALSE}).
+The default is \code{FALSE}.}
 
 \item{WAIC}{If \code{TRUE}, the WAIC is calculated from the posterior samples.
 The stochastic parent nodes of the data nodes are automatically added to
 the internal monitored variables required for WAIC calculation.}
 
 \item{HMC}{If \code{TRUE}, the model is configured to use HMC sampling
-inside \code{runParallel()}.}
+inside \code{runChain()}.}
 
-\item{replaceSamplers}{Optional object passed to \code{runParallel()} to replace
-default NIMBLE samplers.}
+\item{replaceSamplers}{Optional list used to replace selected NIMBLE samplers.}
 
 \item{parallel}{If \code{TRUE}, chains are run in parallel using a cluster with
 one worker per chain. If \code{FALSE}, chains are run sequentially.}
@@ -75,22 +79,33 @@ one worker per chain. If \code{FALSE}, chains are run sequentially.}
 \item{control.build}{Optional list of arguments passed to
 \code{nimble::buildMCMC()}.}
 
-\item{...}{Additional arguments passed to \code{nimble::runMCMC()} through
-\code{runParallel()}.}
+\item{...}{Additional MCMC run arguments passed through \code{runChain()},
+such as \code{niter}, \code{nburnin} and \code{thin}.}
+
+\item{modelObjects}{Optional named list of zero-argument functions creating
+fresh, uncompiled specialized NIMBLE objects, such as those created by
+\code{\link[=lerouxCAR]{lerouxCAR()}}. Names must match the objects used in the model code.
+Each model receives its own instances of these objects. When
+\code{parallel = FALSE}, chains using specialized objects are run sequentially
+in separate R worker sessions.}
 }
 \value{
-A list with at least the following elements:
+A list containing:
 \describe{
 \item{samples}{Posterior samples as a \code{coda::mcmc.list} object.}
-\item{summary}{Posterior summary returned by \code{MCMCvis::MCMCsummary()}, if
-\code{summary = TRUE} and multiple chains are available.}
-\item{WAIC}{WAIC value, if \code{WAIC = TRUE}.}
-\item{total.time}{Total computation time in seconds.}
+\item{summary}{Posterior summary, if \code{summary = TRUE}, multiple chains
+are available and the summary is successfully calculated.}
+\item{WAIC}{WAIC result, if \code{WAIC = TRUE}. If the calculation fails,
+\code{NA} is returned in this element.}
+\item{sampler.times}{Named list of data frames containing the sampler type,
+target nodes and accumulated computation time in seconds for each
+MCMC chain.}
+\item{total.time}{Total elapsed time in seconds.}
 }
 }
 \description{
-Run NIMBLE MCMC chains in parallel and return posterior samples, with
-summaries and WAIC when requested.
+Run NIMBLE MCMC chains sequentially or in parallel and return posterior
+samples and sampler computation times, with summaries and WAIC when requested.
 }
 \examples{
 \dontrun{
@@ -104,7 +119,9 @@ code <- nimble::nimbleCode({
 
 data <- list(y = rnorm(50))
 constants <- list(N = 50)
-inits <- list(mu = 0, sigma = 1)
+inits <- function() {
+  list(mu = 0, sigma = 1)
+}
 
 fit <- pNimble(code = code,
                data = data,
@@ -116,6 +133,8 @@ fit <- pNimble(code = code,
 
 fit$samples
 fit$summary
+fit$sampler.times
+fit$total.time
 }
 
 }
